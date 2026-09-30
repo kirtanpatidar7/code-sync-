@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Code Editor</title>
+    
+    <!-- Fonts: Inter & JetBrains Mono / Fira Code -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- CodeMirror Core & Themes -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/monokai.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/material-ocean.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/nord.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/eclipse.min.css">
+
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="index.css">
+
+    <!-- CodeMirror Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closetag.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/selection/active-line.min.js"></script>
+    
+    <!-- Code Formatter -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/js-beautify/1.14.9/beautify.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/js-beautify/1.14.9/beautify-css.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/js-beautify/1.14.9/beautify-html.min.js"></script>
+
+    <!-- App Script -->
+    <script src="index.js" defer></script>
+</head>
+<body>
+    <!-- Top Navigation Toolbar -->
+    <header class="app-header">
+        <div class="header-left">
+            <div class="logo">
+                <i class="fa-solid fa-code logo-icon"></i>
+                <span class="logo-title">Code Editor</span>
+            </div>
+
+            <!-- Primary Action: Run -->
+            <button class="primary-run-btn" id="run-btn" title="Run (Ctrl+Enter)">
+                <i class="fa-solid fa-play"></i>
+                <span>Run</span>
+                <span class="btn-kbd">Ctrl+↵</span>
+            </button>
+
+            <div class="header-divider"></div>
+
+            <!-- Templates -->
+            <div class="header-dropdown-container">
+                <button class="nav-btn dropdown-btn" id="templates-btn">
+                    <i class="fa-solid fa-folder-open"></i>
+                    <span>Templates</span>
+                    <i class="fa-solid fa-chevron-down arrow-icon"></i>
+                </button>
+                <div class="dropdown-menu" id="templates-menu">
+                    <button class="dropdown-item" data-template="todo">
+                        <i class="fa-solid fa-list-check"></i>
+                        <div>
+                            <strong>Task Board</strong>
+                            <small>Interactive task list with state</small>
+                        </div>
+                    </button>
+                    <button class="dropdown-item" data-template="particles">
+                        <i class="fa-solid fa-atom"></i>
+                        <div>
+                            <strong>Particle Matrix</strong>
+                            <small>Interactive 60fps canvas physics</small>
+                        </div>
+                    </button>
+                    <button class="dropdown-item" data-template="card3d">
+                        <i class="fa-solid fa-id-card"></i>
+                        <div>
+                            <strong>3D Tilt Card</strong>
+                            <small>Holographic glassmorphism UI</small>
+                        </div>
+                    </button>
+
+                    <div class="dropdown-divider"></div>
+                    <button class="dropdown-item" data-template="blank">
+                        <i class="fa-solid fa-file"></i>
+                        <div>
+                            <strong>Blank File</strong>
+                            <small>Start from scratch</small>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Theme Picker -->
+            <div class="header-dropdown-container">
+                <button class="nav-btn dropdown-btn" id="theme-btn">
+                    <i class="fa-solid fa-sliders"></i>
+                    <span>Theme</span>
+                    <i class="fa-solid fa-chevron-down arrow-icon"></i>
+                </button>
+                <div class="dropdown-menu" id="theme-menu">
+                    <button class="dropdown-item theme-option active" data-theme="monokai">
+                        <span class="theme-dot" style="background: #272822;"></span> Monokai
+                    </button>
+                    <button class="dropdown-item theme-option" data-theme="dracula">
+                        <span class="theme-dot" style="background: #282a36;"></span> Dracula
+                    </button>
+                    <button class="dropdown-item theme-option" data-theme="material-ocean">
+                        <span class="theme-dot" style="background: #0f111a;"></span> Material Ocean
+                    </button>
+                    <button class="dropdown-item theme-option" data-theme="nord">
+                        <span class="theme-dot" style="background: #2e3440;"></span> Nord
+                    </button>
+                    <button class="dropdown-item theme-option" data-theme="eclipse">
+                        <span class="theme-dot" style="background: #ffffff; border: 1px solid #ddd;"></span> Light
+                    </button>
+                </div>
+            </div>
+        </div>
+
+
+        <div class="header-right">
+            <button class="nav-btn" id="layout-toggle-btn" title="Toggle Layout (Side-by-side / Stacked)">
+                <span class="layout-icon">
+                    <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M1 3a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3zm6 0H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h4V3zm1 0v10h4a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1H8z"/>
+                    </svg>
+                </span>
+                <span id="layout-btn-text">Split</span>
+            </button>
+
+            <button class="nav-btn" id="format-btn" title="Format code (Alt+Shift+F)">
+                <i class="fa-solid fa-align-left"></i>
+                <span>Format</span>
+            </button>
+
+            <button class="nav-btn" id="open-cdn-btn">
+                <i class="fa-solid fa-cube"></i>
+                <span>Libraries</span>
+                <span class="cdn-badge" id="cdn-counter-badge">0</span>
+            </button>
+
+            <!-- Export -->
+            <div class="header-dropdown-container">
+                <button class="nav-btn dropdown-btn" id="export-menu-btn">
+                    <i class="fa-solid fa-download"></i>
+                    <span>Export</span>
+                    <i class="fa-solid fa-chevron-down arrow-icon"></i>
+                </button>
+                <div class="dropdown-menu dropdown-menu-right" id="export-menu">
+                    <button class="dropdown-item" id="download-btn">
+                        <i class="fa-solid fa-file-arrow-down"></i>
+                        <div>
+                            <strong>Download HTML</strong>
+                            <small>Self-contained .html file</small>
+                        </div>
+                    </button>
+                    <button class="dropdown-item" id="copy-bundle-btn">
+                        <i class="fa-solid fa-copy"></i>
+                        <div>
+                            <strong>Copy Code</strong>
+                            <small>Copy combined code to clipboard</small>
+                        </div>
+                    </button>
+                    <button class="dropdown-item" id="open-new-tab-btn">
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                        <div>
+                            <strong>Open in New Tab</strong>
+                            <small>Full-window preview</small>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <button class="nav-btn icon-btn" id="clear-all-btn" title="Clear Editor">
+                <i class="fa-solid fa-trash-can"></i>
+            </button>
+
+            <button class="nav-btn icon-btn" id="shortcuts-btn" title="Keyboard Shortcuts">
+                <i class="fa-solid fa-keyboard"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="container">
+        <!-- Left Panel: Code Editors -->
+        <section class="left" id="left-panel">
+            <!-- HTML Section -->
+            <div class="editor-container" id="html-container">
+                <div class="editor-label">
+                    <div class="label-title">
+                        <span class="lang-icon html-tag"><i class="fa-brands fa-html5"></i></span>
+                        <span class="lang-name">HTML</span>
+                        <span class="editor-stats" id="html-stats">0 lines</span>
+                    </div>
+                    <div class="editor-tools">
+                        <button class="tool-btn copy-code-btn" data-editor="html" title="Copy HTML">
+                            <i class="fa-regular fa-copy"></i>
+                        </button>
+                        <button class="tool-btn max-toggle-btn" data-target="html-container" title="Maximize">
+                            <i class="fa-solid fa-expand"></i>
+                        </button>
+                        <button class="tool-btn collapse-toggle-btn" data-target="html-container" title="Collapse">
+                            <i class="fa-solid fa-chevron-up toggle-icon"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="codemirror-wrapper">
+                    <textarea id="html-code"></textarea>
+                </div>
+            </div>
+
+            <!-- CSS Section -->
+            <div class="editor-container" id="css-container">
+                <div class="editor-label">
+                    <div class="label-title">
+                        <span class="lang-icon css-tag"><i class="fa-brands fa-css3-alt"></i></span>
+                        <span class="lang-name">CSS</span>
+                        <span class="editor-stats" id="css-stats">0 lines</span>
+                    </div>
+                    <div class="editor-tools">
+                        <button class="tool-btn copy-code-btn" data-editor="css" title="Copy CSS">
+                            <i class="fa-regular fa-copy"></i>
+                        </button>
+                        <button class="tool-btn max-toggle-btn" data-target="css-container" title="Maximize">
+                            <i class="fa-solid fa-expand"></i>
+                        </button>
+                        <button class="tool-btn collapse-toggle-btn" data-target="css-container" title="Collapse">
+                            <i class="fa-solid fa-chevron-up toggle-icon"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="codemirror-wrapper">
+                    <textarea id="css-code"></textarea>
+                </div>
+            </div>
+
+            <!-- JavaScript Section -->
+            <div class="editor-container" id="js-container">
+                <div class="editor-label">
+                    <div class="label-title">
+                        <span class="lang-icon js-tag"><i class="fa-brands fa-js"></i></span>
+                        <span class="lang-name">JavaScript</span>
+                        <span class="editor-stats" id="js-stats">0 lines</span>
+                    </div>
+                    <div class="editor-tools">
+                        <button class="tool-btn copy-code-btn" data-editor="js" title="Copy JavaScript">
+                            <i class="fa-regular fa-copy"></i>
+                        </button>
+                        <button class="tool-btn max-toggle-btn" data-target="js-container" title="Maximize">
+                            <i class="fa-solid fa-expand"></i>
+                        </button>
+                        <button class="tool-btn collapse-toggle-btn" data-target="js-container" title="Collapse">
+                            <i class="fa-solid fa-chevron-up toggle-icon"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="codemirror-wrapper">
+                    <textarea id="js-code"></textarea>
+                </div>
+            </div>
+        </section>
+
+        <!-- Vertical Drag Resizer -->
+        <div id="resizer" class="resizer" title="Drag to resize">
+            <div class="resizer-handle"></div>
+        </div>
+
+        <!-- Right Panel: Preview & Console -->
+        <section class="right" id="right-panel">
+            <!-- Output Section -->
+            <div class="editor-container" id="output-container">
+                <div class="editor-label preview-header">
+                    <div class="label-title">
+                        <span class="browser-dots" aria-hidden="true">
+                            <span class="dot dot-red"></span>
+                            <span class="dot dot-yellow"></span>
+                            <span class="dot dot-green"></span>
+                        </span>
+                        <div class="browser-address-bar">
+                            <i class="fa-solid fa-lock"></i>
+                            <span>localhost:3000</span>
+                        </div>
+                    </div>
+                    
+                    <div class="header-actions">
+                        <div class="viewport-switcher">
+                            <button class="vp-btn active" data-width="100%" title="Desktop">
+                                <i class="fa-solid fa-desktop"></i>
+                            </button>
+                            <button class="vp-btn" data-width="768px" title="Tablet (768px)">
+                                <i class="fa-solid fa-tablet-screen-button"></i>
+                            </button>
+                            <button class="vp-btn" data-width="375px" title="Mobile (375px)">
+                                <i class="fa-solid fa-mobile-screen"></i>
+                            </button>
+                        </div>
+
+                        <button class="autorun-btn active" id="autorun-toggle-btn" title="Toggle Auto-Run on typing">
+                            <i class="fa-solid fa-bolt"></i>
+                            <span class="autorun-text">Auto</span>
+                        </button>
+                        <button class="tool-btn" id="reload-iframe-btn" title="Refresh">
+                            <i class="fa-solid fa-rotate-right"></i>
+                        </button>
+                        <button class="tool-btn max-toggle-btn" data-target="output-container" title="Maximize">
+                            <i class="fa-solid fa-expand"></i>
+                        </button>
+                        <button class="tool-btn collapse-toggle-btn" data-target="output-container" title="Collapse">
+                            <i class="fa-solid fa-chevron-up toggle-icon"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="iframe-wrapper" id="iframe-wrapper">
+                    <iframe id="output" title="Preview"></iframe>
+                    <div class="drag-shield" id="drag-shield"></div>
+                </div>
+            </div>
+
+            <!-- Console Section -->
+            <div class="editor-container" id="console-container">
+                <div class="editor-label">
+                    <div class="label-title">
+                        <span class="lang-icon console-tag"><i class="fa-solid fa-terminal"></i></span>
+                        <span class="lang-name">Console</span>
+                        <div class="console-counter-pills">
+                            <span class="count-pill log-pill" id="log-count">0</span>
+                            <span class="count-pill warn-pill" id="warn-count">0</span>
+                            <span class="count-pill error-pill" id="error-count">0</span>
+                        </div>
+                    </div>
+
+                    <div class="header-actions">
+                        <div class="console-filters">
+                            <button class="filter-btn active" data-filter="all">All</button>
+                            <button class="filter-btn" data-filter="error">Errors</button>
+                            <button class="filter-btn" data-filter="warn">Warnings</button>
+                            <button class="filter-btn" data-filter="log">Logs</button>
+                        </div>
+                        <button class="tool-btn" id="clear-console-btn" title="Clear Console">
+                            <i class="fa-solid fa-ban"></i>
+                        </button>
+                        <button class="tool-btn collapse-toggle-btn" data-target="console-container" title="Collapse">
+                            <i class="fa-solid fa-chevron-up toggle-icon"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="console-wrapper">
+                    <div id="console-output" class="console-body">
+                        <div class="console-welcome">
+                            <i class="fa-regular fa-circle-check"></i> Console ready.
+                        </div>
+                    </div>
+                    <div class="console-input-bar">
+                        <span class="console-prompt">&gt;</span>
+                        <input type="text" id="console-input" placeholder="Type an expression and press Enter..." spellcheck="false" autocomplete="off">
+                        <button id="console-send-btn" title="Evaluate"><i class="fa-solid fa-arrow-turn-down"></i></button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- External Libraries Modal -->
+    <div id="cdn-modal" class="modal" role="dialog" aria-modal="true">
+        <div class="modal-backdrop"></div>
+        <div class="modal-content modal-lg">
+            <div class="modal-header">
+                <div>
+                    <h3>External Libraries</h3>
+                    <p class="modal-subtitle">Add scripts and stylesheets from public CDNs.</p>
+                </div>
+                <button class="modal-close-btn" id="close-modal">&times;</button>
+            </div>
+
+            <div class="modal-body">
+                <div class="preset-section">
+                    <div class="section-label">Popular Libraries</div>
+                    <div class="preset-grid" id="preset-grid"></div>
+                </div>
+
+                <div class="add-custom-cdn-box">
+                    <div class="section-label">Add via URL</div>
+                    <div class="custom-input-row">
+                        <div class="input-with-icon">
+                            <i class="fa-solid fa-link"></i>
+                            <input type="url" id="custom-cdn-input" placeholder="https://cdnjs.cloudflare.com/... or https://cdn.jsdelivr.net/..." spellcheck="false">
+                        </div>
+                        <button class="action-btn" id="add-custom-cdn-btn">Add</button>
+                    </div>
+                </div>
+
+                <div class="active-cdn-section">
+                    <div class="section-label">
+                        <span>Included in this project</span>
+                        <span class="active-count" id="active-cdn-count">0 libraries</span>
+                    </div>
+                    <div class="active-cdn-list" id="active-cdn-list"></div>
+                </div>
+
+                <details class="advanced-cdn-toggle">
+                    <summary>Raw URL list</summary>
+                    <textarea id="cdn-links" placeholder="Comma-separated URLs" spellcheck="false"></textarea>
+                </details>
+            </div>
+
+            <div class="modal-footer">
+                <button class="nav-btn" id="cancel-cdn-btn">Cancel</button>
+                <button class="action-btn primary-run-btn" id="save-cdn-btn">Apply Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Shortcuts Modal -->
+    <div id="shortcuts-modal" class="modal" role="dialog" aria-modal="true">
+        <div class="modal-backdrop"></div>
+        <div class="modal-content modal-sm">
+            <div class="modal-header">
+                <div>
+                    <h3>Keyboard Shortcuts</h3>
+                </div>
+                <button class="modal-close-btn" id="close-shortcuts-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="shortcuts-list">
+                    <div class="shortcut-row">
+                        <span>Run and refresh preview</span>
+                        <kbd>Ctrl + Enter</kbd>
+                    </div>
+                    <div class="shortcut-row">
+                        <span>Save project</span>
+                        <kbd>Ctrl + S</kbd>
+                    </div>
+                    <div class="shortcut-row">
+                        <span>Format all code</span>
+                        <kbd>Alt + Shift + F</kbd>
+                    </div>
+                    <div class="shortcut-row">
+                        <span>Clear console</span>
+                        <kbd>Alt + C</kbd>
+                    </div>
+                    <div class="shortcut-row">
+                        <span>Close dialog</span>
+                        <kbd>Esc</kbd>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+</body>
+</html>
