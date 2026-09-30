@@ -20,6 +20,11 @@ A sleek, high-performance in-browser web development playground featuring real-t
 - **📐 Dual Dynamic Layouts**:
   - **Split View**: Side-by-side three-editor stack next to the live output and console with horizontal drag resizing.
   - **Stacked View**: Top row of editors and bottom live preview with fluid vertical drag resizing.
+- **✅ Integrated Developer Tasks Tool**:
+  - Persistent checklist for coding goals, bug fixes, and feature objectives.
+  - Active task count badge right in the header navigation.
+  - Completion progress tracking with visual percentage and progress bar.
+  - Status filters (All, Active, Done) and quick clear tools with LocalStorage persistence.
 - **💻 Integrated JavaScript Console REPL**:
   - Live console message capture (`console.log`, `console.warn`, `console.error`, `console.info`, `console.table`).
   - Interactive expression evaluation (`> liveOutput.eval()`).

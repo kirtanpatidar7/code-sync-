@@ -127,6 +127,13 @@
                     </button>
                 </div>
             </div>
+
+            <!-- Developer Tasks -->
+            <button class="nav-btn" id="tasks-toggle-btn" title="Developer Tasks & Notes">
+                <i class="fa-solid fa-list-check"></i>
+                <span>Tasks</span>
+                <span class="cdn-badge task-badge" id="tasks-counter-badge" style="display: none;">0</span>
+            </button>
         </div>
 
 
@@ -454,6 +461,61 @@
                     <div class="shortcut-row">
                         <span>Close dialog</span>
                         <kbd>Esc</kbd>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Developer Tasks Modal -->
+    <div id="tasks-modal" class="modal" role="dialog" aria-modal="true">
+        <div class="modal-backdrop"></div>
+        <div class="modal-content modal-md">
+            <div class="modal-header">
+                <div>
+                    <div class="modal-title-with-badge">
+                        <h3>Developer Tasks</h3>
+                        <span class="task-progress-badge" id="task-progress-badge">0 / 0 completed</span>
+                    </div>
+                    <p class="modal-subtitle">Track project goals, bug fixes, and development checklists.</p>
+                </div>
+                <button class="modal-close-btn" id="close-tasks-modal">&times;</button>
+            </div>
+
+            <div class="modal-body">
+                <!-- Task Progress Bar -->
+                <div class="task-progress-track">
+                    <div class="task-progress-fill" id="task-progress-fill" style="width: 0%;"></div>
+                </div>
+
+                <!-- Add Task Input Row -->
+                <div class="task-input-row">
+                    <div class="input-with-icon task-input-box">
+                        <i class="fa-solid fa-plus"></i>
+                        <input type="text" id="new-task-input" placeholder="Add a new coding task... (Press Enter)" spellcheck="false" autocomplete="off">
+                    </div>
+                    <button class="action-btn" id="add-task-btn">Add Task</button>
+                </div>
+
+                <!-- Filters & Controls Bar -->
+                <div class="task-toolbar">
+                    <div class="task-filter-pills">
+                        <button class="filter-pill active" data-task-filter="all">All (<span id="count-all-tasks">0</span>)</button>
+                        <button class="filter-pill" data-task-filter="active">Active (<span id="count-active-tasks">0</span>)</button>
+                        <button class="filter-pill" data-task-filter="completed">Done (<span id="count-completed-tasks">0</span>)</button>
+                    </div>
+                    <div class="task-actions-right">
+                        <button class="text-tool-btn" id="clear-completed-tasks-btn" title="Clear completed tasks">Clear Done</button>
+                    </div>
+                </div>
+
+                <!-- Tasks List -->
+                <div class="tasks-scroll-container">
+                    <ul class="tasks-list" id="tasks-list"></ul>
+                    <div class="tasks-empty-state" id="tasks-empty-state">
+                        <i class="fa-solid fa-clipboard-check"></i>
+                        <p>No tasks yet</p>
+                        <span>Add your development objectives above to stay focused and track progress!</span>
                     </div>
                 </div>
             </div>

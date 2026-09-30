@@ -1592,6 +1592,149 @@ function openInNewTab() {
     window.open(url, "_blank");
 }
 
+// ==========================================================================
+// Developer Tasks Tool
+// ==========================================================================
+let devTasks = [];
+try {
+    const saved = localStorage.getItem("developer_tasks");
+    devTasks = saved ? JSON.parse(saved) : [
+        { id: "1", text: "Create HTML markup structure", completed: true, createdAt: Date.now() - 3600000 },
+        { id: "2", text: "Style with responsive CSS & Flexbox", completed: false, createdAt: Date.now() - 1800000 },
+        { id: "3", text: "Add interactive JavaScript functionality", completed: false, createdAt: Date.now() }
+    ];
+} catch (e) {
+    devTasks = [];
+}
+let currentTaskFilter = "all";
+
+function escapeHTML(str) {
+    if (!str) return "";
+    return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
+function saveDevTasks() {
+    try {
+        localStorage.setItem("developer_tasks", JSON.stringify(devTasks));
+    } catch(e) {}
+    renderDevTasks();
+}
+
+function addDevTask(text) {
+    const clean = text.trim();
+    if (!clean) return;
+    devTasks.unshift({
+        id: Date.now().toString(),
+        text: clean,
+        completed: false,
+        createdAt: Date.now()
+    });
+    saveDevTasks();
+    showToast("Task added");
+}
+
+function toggleDevTask(id) {
+    const task = devTasks.find(t => t.id === id);
+    if (task) {
+        task.completed = !task.completed;
+        saveDevTasks();
+    }
+}
+
+function deleteDevTask(id) {
+    devTasks = devTasks.filter(t => t.id !== id);
+    saveDevTasks();
+}
+
+function clearCompletedDevTasks() {
+    const initialCount = devTasks.length;
+    devTasks = devTasks.filter(t => !t.completed);
+    if (devTasks.length < initialCount) {
+        saveDevTasks();
+        showToast("Cleared completed tasks");
+    }
+}
+
+function renderDevTasks() {
+    const listEl = document.getElementById("tasks-list");
+    const emptyEl = document.getElementById("tasks-empty-state");
+    const badgeEl = document.getElementById("tasks-counter-badge");
+    const progressBadge = document.getElementById("task-progress-badge");
+    const progressFill = document.getElementById("task-progress-fill");
+
+    const countAll = document.getElementById("count-all-tasks");
+    const countActive = document.getElementById("count-active-tasks");
+    const countCompleted = document.getElementById("count-completed-tasks");
+
+    const total = devTasks.length;
+    const completed = devTasks.filter(t => t.completed).length;
+    const active = total - completed;
+
+    if (countAll) countAll.textContent = total;
+    if (countActive) countActive.textContent = active;
+    if (countCompleted) countCompleted.textContent = completed;
+
+    // Header badge
+    if (badgeEl) {
+        if (active > 0) {
+            badgeEl.style.display = "inline-flex";
+            badgeEl.textContent = active;
+        } else {
+            badgeEl.style.display = "none";
+        }
+    }
+
+    // Progress
+    const pct = total === 0 ? 0 : Math.round((completed / total) * 100);
+    if (progressBadge) progressBadge.textContent = `${completed} / ${total} completed (${pct}%)`;
+    if (progressFill) progressFill.style.width = `${pct}%`;
+
+    // Filter items
+    const filtered = devTasks.filter(t => {
+        if (currentTaskFilter === "active") return !t.completed;
+        if (currentTaskFilter === "completed") return t.completed;
+        return true;
+    });
+
+    if (!listEl) return;
+    listEl.innerHTML = "";
+
+    if (filtered.length === 0) {
+        if (emptyEl) {
+            emptyEl.style.display = "flex";
+            const emptyP = emptyEl.querySelector("p");
+            if (emptyP) {
+                emptyP.textContent = currentTaskFilter === "all" 
+                    ? "No tasks yet" 
+                    : (currentTaskFilter === "active" ? "No active tasks!" : "No completed tasks yet");
+            }
+        }
+    } else {
+        if (emptyEl) emptyEl.style.display = "none";
+        filtered.forEach(task => {
+            const li = document.createElement("li");
+            li.className = `task-item ${task.completed ? "completed" : ""}`;
+            li.innerHTML = `
+                <div class="task-item-left">
+                    <button class="task-checkbox" data-task-id="${task.id}" title="${task.completed ? "Mark active" : "Mark done"}">
+                        <i class="fa-solid fa-check"></i>
+                    </button>
+                    <span class="task-title">${escapeHTML(task.text)}</span>
+                </div>
+                <button class="task-item-delete" data-task-id="${task.id}" title="Delete task">
+                    <i class="fa-solid fa-trash-can"></i>
+                </button>
+            `;
+            listEl.appendChild(li);
+        });
+    }
+}
+
 // UI Interactions
 function initUIInteractions() {
     // Run button
@@ -1683,6 +1826,81 @@ function initUIInteractions() {
 
     document.getElementById("shortcuts-btn").addEventListener("click", () => openModal(shortcutsModal));
     document.getElementById("close-shortcuts-modal").addEventListener("click", () => closeModal(shortcutsModal));
+
+    // Tasks Modal & Management
+    const tasksBtn = document.getElementById("tasks-toggle-btn");
+    const tasksModal = document.getElementById("tasks-modal");
+    const closeTasksBtn = document.getElementById("close-tasks-modal");
+    const newTaskInput = document.getElementById("new-task-input");
+    const addTaskBtn = document.getElementById("add-task-btn");
+    const clearCompletedBtn = document.getElementById("clear-completed-tasks-btn");
+
+    if (tasksBtn && tasksModal) {
+        tasksBtn.addEventListener("click", () => {
+            openModal(tasksModal);
+            renderDevTasks();
+            setTimeout(() => {
+                if (newTaskInput) newTaskInput.focus();
+            }, 50);
+        });
+    }
+
+    if (closeTasksBtn && tasksModal) {
+        closeTasksBtn.addEventListener("click", () => closeModal(tasksModal));
+    }
+
+    if (addTaskBtn && newTaskInput) {
+        addTaskBtn.addEventListener("click", () => {
+            const val = newTaskInput.value.trim();
+            if (val) {
+                addDevTask(val);
+                newTaskInput.value = "";
+                newTaskInput.focus();
+            }
+        });
+
+        newTaskInput.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                const val = newTaskInput.value.trim();
+                if (val) {
+                    addDevTask(val);
+                    newTaskInput.value = "";
+                }
+            }
+        });
+    }
+
+    if (clearCompletedBtn) {
+        clearCompletedBtn.addEventListener("click", clearCompletedDevTasks);
+    }
+
+    const tasksListEl = document.getElementById("tasks-list");
+    if (tasksListEl) {
+        tasksListEl.addEventListener("click", (e) => {
+            const checkBtn = e.target.closest(".task-checkbox");
+            if (checkBtn) {
+                const id = checkBtn.dataset.taskId;
+                toggleDevTask(id);
+                return;
+            }
+            const delBtn = e.target.closest(".task-item-delete");
+            if (delBtn) {
+                const id = delBtn.dataset.taskId;
+                deleteDevTask(id);
+                return;
+            }
+        });
+    }
+
+    document.querySelectorAll(".task-filter-pills .filter-pill").forEach(pill => {
+        pill.addEventListener("click", () => {
+            document.querySelectorAll(".task-filter-pills .filter-pill").forEach(p => p.classList.remove("active"));
+            pill.classList.add("active");
+            currentTaskFilter = pill.dataset.taskFilter;
+            renderDevTasks();
+        });
+    });
 
     document.getElementById("download-btn").addEventListener("click", downloadProjectHTML);
     document.getElementById("copy-bundle-btn").addEventListener("click", copyBundledCode);
@@ -2046,6 +2264,7 @@ function initApp() {
 
     updateLineStats();
     updateCDNBadge();
+    renderDevTasks();
     applyLayout("split");
     updateAutoRunUI();
     runCode();
