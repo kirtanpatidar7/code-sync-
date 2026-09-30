@@ -1306,28 +1306,50 @@ iframe.device-mobile {
 }
 
 .toast {
-    background: var(--bg-panel);
-    color: var(--text-primary);
-    border: 1px solid var(--border-light);
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
     border-radius: var(--radius-sm);
     padding: 8px 14px;
     font-size: 12px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    font-weight: 500;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.15);
     display: flex;
     align-items: center;
     gap: 8px;
     pointer-events: auto;
 }
 
-[data-app-theme="dark"] .toast,
-body:not([data-app-theme="light"]) .toast {
-    background: #1e1e24;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+.toast span {
+    color: #0f172a;
 }
 
 .toast i {
     color: var(--accent);
     font-size: 13px;
+    flex-shrink: 0;
+}
+
+[data-app-theme="light"] .toast {
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12) !important;
+}
+
+[data-app-theme="light"] .toast span {
+    color: #0f172a !important;
+}
+
+[data-app-theme="dark"] .toast {
+    background: #1e1e24 !important;
+    border-color: #34343d !important;
+    color: #ededef !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5) !important;
+}
+
+[data-app-theme="dark"] .toast span {
+    color: #ededef !important;
 }
 
 /* Scrollbars */
