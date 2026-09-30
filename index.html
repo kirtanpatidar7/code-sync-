@@ -211,6 +211,7 @@
                         <span class="lang-icon html-tag"><i class="fa-brands fa-html5"></i></span>
                         <span class="lang-name">HTML</span>
                         <span class="editor-stats" id="html-stats">0 lines</span>
+                        <button class="syntax-panel-badge" id="html-syntax-badge" style="display: none;" title="View syntax issues"></button>
                     </div>
                     <div class="editor-tools">
                         <button class="tool-btn copy-code-btn" data-editor="html" title="Copy HTML">
@@ -236,6 +237,7 @@
                         <span class="lang-icon css-tag"><i class="fa-brands fa-css3-alt"></i></span>
                         <span class="lang-name">CSS</span>
                         <span class="editor-stats" id="css-stats">0 lines</span>
+                        <button class="syntax-panel-badge" id="css-syntax-badge" style="display: none;" title="View syntax issues"></button>
                     </div>
                     <div class="editor-tools">
                         <button class="tool-btn copy-code-btn" data-editor="css" title="Copy CSS">
@@ -261,6 +263,7 @@
                         <span class="lang-icon js-tag"><i class="fa-brands fa-js"></i></span>
                         <span class="lang-name">JavaScript</span>
                         <span class="editor-stats" id="js-stats">0 lines</span>
+                        <button class="syntax-panel-badge" id="js-syntax-badge" style="display: none;" title="View syntax issues"></button>
                     </div>
                     <div class="editor-tools">
                         <button class="tool-btn copy-code-btn" data-editor="js" title="Copy JavaScript">
@@ -521,6 +524,9 @@
             </div>
         </div>
     </div>
+
+    <!-- Floating Syntax Tooltip -->
+    <div id="syntax-floating-tooltip" class="syntax-floating-tooltip" style="display: none;"></div>
 
     <!-- Toast Notification Container -->
     <div id="toast-container" class="toast-container" aria-live="polite"></div>

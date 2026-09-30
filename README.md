@@ -17,6 +17,12 @@ A sleek, high-performance in-browser web development playground featuring real-t
 ## ✨ Features
 
 - **⚡ Real-Time Live Preview**: Instant execution with auto-run debouncing and realistic browser URL bar controls.
+- **🚨 Live Syntax Error Badges & Diagnostics**:
+  - Real-time diagnostic parser detecting unclosed brackets, missing quotes, unclosed HTML tags, and CSS syntax flaws.
+  - Animated pulsing red and amber indicator dots on CodeMirror line gutters.
+  - Interactive glassmorphic floating tooltips displaying line, column, and exact error message on hover.
+  - Header status badges with click-to-jump navigation and line flash focus.
+  - Clickable Console error buttons allowing instantaneous navigation to runtime error lines.
 - **📐 Dual Dynamic Layouts**:
   - **Split View**: Side-by-side three-editor stack next to the live output and console with horizontal drag resizing.
   - **Stacked View**: Top row of editors and bottom live preview with fluid vertical drag resizing.

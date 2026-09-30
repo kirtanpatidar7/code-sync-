@@ -787,6 +787,23 @@ const htmlStats = document.getElementById("html-stats");
 const cssStats = document.getElementById("css-stats");
 const jsStats = document.getElementById("js-stats");
 
+const htmlSyntaxBadge = document.getElementById("html-syntax-badge");
+const cssSyntaxBadge = document.getElementById("css-syntax-badge");
+const jsSyntaxBadge = document.getElementById("js-syntax-badge");
+const syntaxTooltipEl = document.getElementById("syntax-floating-tooltip");
+
+let diagnosticsTimeout = null;
+let currentDiagnostics = {
+    html: [],
+    css: [],
+    js: []
+};
+let markedLineClasses = {
+    html: [],
+    css: [],
+    js: []
+};
+
 // Initialize CodeMirror Editors
 function initEditors() {
     const defaultTheme = localStorage.getItem("editor_theme") || "monokai";
@@ -803,6 +820,7 @@ function initEditors() {
         styleActiveLine: true,
         tabSize: 2,
         indentUnit: 2,
+        gutters: ["CodeMirror-linenumbers", "syntax-error-gutter"],
         extraKeys: {
             "Shift-Alt-F": () => formatAllCode(),
             "Alt-Shift-F": () => formatAllCode(),
@@ -837,7 +855,9 @@ function initEditors() {
         editor.on("change", () => {
             updateLineStats();
             scheduleRun();
+            scheduleDiagnostics();
         });
+        editor.on("scroll", hideSyntaxTooltip);
     });
 
     document.querySelectorAll(".theme-option").forEach(btn => {
@@ -851,6 +871,641 @@ function updateLineStats() {
         cssStats.textContent = `${cssEditor.getValue().trim() ? cssEditor.lineCount() : 0} lines`;
         jsStats.textContent = `${jsEditor.getValue().trim() ? jsEditor.lineCount() : 0} lines`;
     }
+}
+
+// ==========================================================================
+// Live Syntax Error Diagnostics System
+// ==========================================================================
+
+function escapeSyntaxHtml(str) {
+    if (!str) return "";
+    return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
+function checkHTMLSyntax(code) {
+    if (!code || !code.trim()) return [];
+    const lines = code.split("\n");
+    const issues = [];
+    const voidTags = new Set([
+        'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 
+        'link', 'meta', 'param', 'source', 'track', 'wbr', '!doctype'
+    ]);
+    
+    let inComment = false;
+    let commentStartLine = 0;
+    let rawTagMode = null; // 'script' | 'style'
+    
+    const tagStack = [];
+
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        let j = 0;
+        
+        while (j < line.length) {
+            if (inComment) {
+                const endComment = line.indexOf("-->", j);
+                if (endComment !== -1) {
+                    inComment = false;
+                    j = endComment + 3;
+                    continue;
+                } else {
+                    break;
+                }
+            }
+            
+            if (rawTagMode) {
+                const closeRegex = new RegExp(`</${rawTagMode}>`, 'i');
+                const closeMatch = line.substr(j).match(closeRegex);
+                if (closeMatch) {
+                    j += closeMatch.index + closeMatch[0].length;
+                    if (tagStack.length > 0 && tagStack[tagStack.length - 1].tag === rawTagMode) {
+                        tagStack.pop();
+                    }
+                    rawTagMode = null;
+                    continue;
+                } else {
+                    break;
+                }
+            }
+            
+            if (line.substr(j, 4) === "<!--") {
+                inComment = true;
+                commentStartLine = i;
+                j += 4;
+                continue;
+            }
+            
+            if (line[j] === '<') {
+                const tagMatch = line.substr(j).match(/^<(\/)?([a-zA-Z0-9\-]+)([^>]*)(\/?)>/);
+                if (tagMatch) {
+                    const fullTag = tagMatch[0];
+                    const isClosing = Boolean(tagMatch[1]);
+                    const tagName = tagMatch[2].toLowerCase();
+                    const attributes = tagMatch[3];
+                    const isSelfClosing = Boolean(tagMatch[4]) || voidTags.has(tagName);
+                    
+                    // Check quotes inside attributes
+                    let inAttrQuote = null;
+                    for (let c = 0; c < attributes.length; c++) {
+                        const ch = attributes[c];
+                        if (ch === '"' || ch === "'") {
+                            if (!inAttrQuote) inAttrQuote = ch;
+                            else if (inAttrQuote === ch) inAttrQuote = null;
+                        }
+                    }
+                    if (inAttrQuote) {
+                        issues.push({
+                            line: i,
+                            col: j,
+                            message: `Unclosed attribute quote (${inAttrQuote}) in <${tagName}> tag`,
+                            type: 'error'
+                        });
+                    }
+
+                    if (!isSelfClosing) {
+                        if (isClosing) {
+                            if (tagStack.length === 0) {
+                                issues.push({
+                                    line: i,
+                                    col: j,
+                                    message: `Unexpected closing tag </${tagName}> without matching opening tag`,
+                                    type: 'error'
+                                });
+                            } else {
+                                const lastTag = tagStack[tagStack.length - 1];
+                                if (lastTag.tag === tagName) {
+                                    tagStack.pop();
+                                } else {
+                                    const matchIndex = tagStack.map(t => t.tag).lastIndexOf(tagName);
+                                    if (matchIndex !== -1) {
+                                        for (let u = matchIndex + 1; u < tagStack.length; u++) {
+                                            issues.push({
+                                                line: tagStack[u].line,
+                                                col: tagStack[u].col,
+                                                message: `Unclosed tag <${tagStack[u].tag}> before closing </${tagName}>`,
+                                                type: 'warning'
+                                            });
+                                        }
+                                        tagStack.splice(matchIndex);
+                                    } else {
+                                        issues.push({
+                                            line: i,
+                                            col: j,
+                                            message: `Unexpected closing tag </${tagName}> without matching opening tag`,
+                                            type: 'error'
+                                        });
+                                    }
+                                }
+                            }
+                        } else {
+                            tagStack.push({ tag: tagName, line: i, col: j });
+                            if (tagName === 'script' || tagName === 'style') {
+                                rawTagMode = tagName;
+                            }
+                        }
+                    }
+                    j += fullTag.length;
+                    continue;
+                }
+            }
+            j++;
+        }
+    }
+
+    if (inComment) {
+        issues.push({
+            line: commentStartLine,
+            col: 0,
+            message: "Unclosed HTML comment <!--",
+            type: 'error'
+        });
+    }
+
+    while (tagStack.length > 0) {
+        const unclosed = tagStack.pop();
+        issues.push({
+            line: unclosed.line,
+            col: unclosed.col,
+            message: `Unclosed HTML tag <${unclosed.tag}>`,
+            type: 'warning'
+        });
+    }
+
+    return issues;
+}
+
+function checkCSSSyntax(code) {
+    if (!code || !code.trim()) return [];
+    const lines = code.split("\n");
+    const issues = [];
+    
+    let inComment = false;
+    let commentStartLine = 0;
+    let inString = false;
+    let stringChar = '';
+    const braceStack = [];
+    
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        let j = 0;
+        
+        while (j < line.length) {
+            const ch = line[j];
+            const next = line[j + 1];
+            
+            if (inComment) {
+                if (ch === '*' && next === '/') {
+                    inComment = false;
+                    j += 2;
+                    continue;
+                }
+                j++;
+                continue;
+            }
+            
+            if (inString) {
+                if (ch === '\\') {
+                    j += 2;
+                    continue;
+                }
+                if (ch === stringChar) {
+                    inString = false;
+                    stringChar = '';
+                }
+                j++;
+                continue;
+            }
+            
+            if (ch === '/' && next === '*') {
+                inComment = true;
+                commentStartLine = i;
+                j += 2;
+                continue;
+            }
+            
+            if (ch === '"' || ch === "'") {
+                inString = true;
+                stringChar = ch;
+                j++;
+                continue;
+            }
+            
+            if (ch === '{') {
+                braceStack.push({ line: i, col: j });
+            } else if (ch === '}') {
+                if (braceStack.length === 0) {
+                    issues.push({
+                        line: i,
+                        col: j,
+                        message: "Unexpected closing brace '}' without matching '{'",
+                        type: 'error'
+                    });
+                } else {
+                    braceStack.pop();
+                }
+            }
+            
+            j++;
+        }
+
+        // Check for missing colon inside rule declarations
+        if (braceStack.length > 0 && !inComment) {
+            const trimmed = line.trim();
+            if (trimmed && !trimmed.startsWith('/*') && !trimmed.startsWith('//') && !trimmed.startsWith('@') && !trimmed.includes('{') && !trimmed.includes('}')) {
+                if (trimmed.endsWith(';') && !trimmed.includes(':')) {
+                    issues.push({
+                        line: i,
+                        col: 0,
+                        message: "Missing colon ':' in CSS declaration",
+                        type: 'error'
+                    });
+                }
+            }
+        }
+    }
+    
+    if (inComment) {
+        issues.push({
+            line: commentStartLine,
+            col: 0,
+            message: "Unclosed CSS comment /*",
+            type: 'error'
+        });
+    }
+    
+    while (braceStack.length > 0) {
+        const unclosed = braceStack.pop();
+        issues.push({
+            line: unclosed.line,
+            col: unclosed.col,
+            message: "Unclosed CSS block (missing closing '}')",
+            type: 'error'
+        });
+    }
+    
+    return issues;
+}
+
+function checkJSSyntax(code) {
+    if (!code || !code.trim()) return [];
+    try {
+        new Function(code);
+        return [];
+    } catch (e) {
+        const errorMsg = e.message;
+        const lines = code.split("\n");
+        
+        // 1. Check brackets, quotes, and strings
+        const bracketStack = [];
+        let inString = false;
+        let stringChar = '';
+        let inComment = false;
+        let inBlockComment = false;
+
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            inComment = false;
+            for (let j = 0; j < line.length; j++) {
+                const char = line[j];
+                const next = line[j+1];
+
+                if (inBlockComment) {
+                    if (char === '*' && next === '/') {
+                        inBlockComment = false;
+                        j++;
+                    }
+                    continue;
+                }
+                if (inComment) continue;
+
+                if (inString) {
+                    if (char === '\\') { j++; continue; }
+                    if (char === stringChar) {
+                        inString = false;
+                        stringChar = '';
+                    }
+                    continue;
+                }
+
+                if (char === '/' && next === '/') { inComment = true; continue; }
+                if (char === '/' && next === '*') { inBlockComment = true; j++; continue; }
+
+                if (char === '"' || char === "'" || char === '`') {
+                    inString = true;
+                    stringChar = char;
+                    bracketStack.push({ type: 'string', char, line: i, col: j });
+                    continue;
+                }
+
+                if (char === '(' || char === '{' || char === '[') {
+                    bracketStack.push({ type: 'bracket', char, line: i, col: j });
+                } else if (char === ')' || char === '}' || char === ']') {
+                    const expected = char === ')' ? '(' : (char === '}' ? '{' : '[');
+                    if (bracketStack.length === 0 || bracketStack[bracketStack.length - 1].char !== expected) {
+                        return [{
+                            line: i,
+                            col: j,
+                            message: `Unexpected closing '${char}' without matching '${expected}'`,
+                            type: 'error'
+                        }];
+                    }
+                    bracketStack.pop();
+                }
+            }
+        }
+
+        if (bracketStack.length > 0) {
+            const unclosed = bracketStack[bracketStack.length - 1];
+            return [{
+                line: unclosed.line,
+                col: unclosed.col,
+                message: unclosed.type === 'string' 
+                    ? `Unclosed string literal starting with ${unclosed.char}` 
+                    : `Unclosed bracket '${unclosed.char}'`,
+                type: 'error'
+            }];
+        }
+
+        // 2. Progressive syntax parsing to pinpoint line
+        for (let i = 1; i <= lines.length; i++) {
+            const prefix = lines.slice(0, i).join("\n");
+            try {
+                new Function(prefix);
+            } catch (err) {
+                const msg = err.message.toLowerCase();
+                if (!msg.includes("unexpected end of input") && !msg.includes("missing ) after argument list")) {
+                    return [{
+                        line: i - 1,
+                        col: 0,
+                        message: err.message,
+                        type: 'error'
+                    }];
+                }
+            }
+        }
+
+        return [{
+            line: lines.length - 1,
+            col: 0,
+            message: errorMsg,
+            type: 'error'
+        }];
+    }
+}
+
+function getEditorByLang(lang) {
+    if (lang === "html") return htmlEditor;
+    if (lang === "css") return cssEditor;
+    if (lang === "js") return jsEditor;
+    return null;
+}
+
+function getBadgeByLang(lang) {
+    if (lang === "html") return htmlSyntaxBadge;
+    if (lang === "css") return cssSyntaxBadge;
+    if (lang === "js") return jsSyntaxBadge;
+    return null;
+}
+
+function clearEditorDiagnostics(lang) {
+    const editor = getEditorByLang(lang);
+    if (!editor) return;
+
+    editor.clearGutter("syntax-error-gutter");
+
+    if (markedLineClasses[lang] && markedLineClasses[lang].length > 0) {
+        markedLineClasses[lang].forEach(line => {
+            try {
+                editor.removeLineClass(line, "background", "line-syntax-error");
+                editor.removeLineClass(line, "background", "line-syntax-warning");
+            } catch(e) {}
+        });
+    }
+    markedLineClasses[lang] = [];
+    currentDiagnostics[lang] = [];
+}
+
+function applyEditorDiagnostics(lang, issues) {
+    const editor = getEditorByLang(lang);
+    if (!editor) return;
+
+    clearEditorDiagnostics(lang);
+    currentDiagnostics[lang] = issues;
+
+    // Group issues by line
+    const issuesByLine = new Map();
+    issues.forEach(issue => {
+        const line = Math.max(0, Math.min(issue.line, editor.lineCount() - 1));
+        if (!issuesByLine.has(line)) {
+            issuesByLine.set(line, []);
+        }
+        issuesByLine.get(line).push(issue);
+    });
+
+    issuesByLine.forEach((lineIssues, line) => {
+        const hasError = lineIssues.some(iss => iss.type === "error");
+        const markerType = hasError ? "error" : "warning";
+
+        const markerEl = document.createElement("div");
+        markerEl.className = `syntax-gutter-marker marker-${markerType}`;
+        markerEl.setAttribute("data-line", line + 1);
+
+        const dot = document.createElement("span");
+        dot.className = "syntax-marker-dot";
+        markerEl.appendChild(dot);
+
+        // Tooltip hover handlers
+        markerEl.addEventListener("mouseenter", () => {
+            showSyntaxTooltip(markerEl, lineIssues, lang, line);
+        });
+
+        markerEl.addEventListener("mouseleave", () => {
+            hideSyntaxTooltip();
+        });
+
+        markerEl.addEventListener("click", (e) => {
+            e.stopPropagation();
+            editor.setCursor({ line: line, ch: lineIssues[0].col || 0 });
+            editor.focus();
+        });
+
+        editor.setGutterMarker(line, "syntax-error-gutter", markerEl);
+        editor.addLineClass(line, "background", hasError ? "line-syntax-error" : "line-syntax-warning");
+        markedLineClasses[lang].push(line);
+    });
+
+    updateSyntaxHeaderBadge(lang, issues);
+}
+
+function updateSyntaxHeaderBadge(lang, issues) {
+    const badge = getBadgeByLang(lang);
+    if (!badge) return;
+
+    if (!issues || issues.length === 0) {
+        badge.style.display = "none";
+        badge.innerHTML = "";
+        return;
+    }
+
+    const errorCount = issues.filter(i => i.type === "error").length;
+    const warningCount = issues.filter(i => i.type === "warning").length;
+
+    badge.style.display = "inline-flex";
+
+    if (errorCount > 0) {
+        badge.className = "syntax-panel-badge error";
+        badge.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> <span>${errorCount} ${errorCount === 1 ? 'error' : 'errors'}</span>`;
+        badge.title = `${errorCount} ${errorCount === 1 ? 'error' : 'errors'} detected. Click to jump.`;
+    } else {
+        badge.className = "syntax-panel-badge warning";
+        badge.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> <span>${warningCount} ${warningCount === 1 ? 'warning' : 'warnings'}</span>`;
+        badge.title = `${warningCount} ${warningCount === 1 ? 'warning' : 'warnings'} detected. Click to jump.`;
+    }
+}
+
+function showSyntaxTooltip(markerEl, lineIssues, lang, line) {
+    if (!syntaxTooltipEl) return;
+
+    const hasError = lineIssues.some(i => i.type === "error");
+    const primaryType = hasError ? "error" : "warning";
+    const langNames = { html: "HTML", css: "CSS", js: "JavaScript" };
+    const langLabel = langNames[lang] || lang.toUpperCase();
+
+    const iconClass = hasError ? "fa-circle-xmark tooltip-icon" : "fa-triangle-exclamation tooltip-icon";
+    const titleText = `${langLabel} ${hasError ? 'Syntax Error' : 'Warning'}`;
+
+    let bodyHtml = "";
+    if (lineIssues.length === 1) {
+        bodyHtml = escapeSyntaxHtml(lineIssues[0].message);
+    } else {
+        bodyHtml = "<ul>" + lineIssues.map(i => `<li>${escapeSyntaxHtml(i.message)}</li>`).join("") + "</ul>";
+    }
+
+    const col = lineIssues[0].col !== undefined ? `, Col ${lineIssues[0].col + 1}` : "";
+
+    syntaxTooltipEl.className = `syntax-floating-tooltip type-${primaryType}`;
+    syntaxTooltipEl.innerHTML = `
+        <div class="tooltip-header">
+            <i class="fa-solid ${iconClass}"></i>
+            <span class="tooltip-title">${titleText}</span>
+            <span class="tooltip-badge">Line ${line + 1}${col}</span>
+        </div>
+        <div class="tooltip-body">${bodyHtml}</div>
+        <div class="tooltip-hint"><i class="fa-solid fa-arrow-pointer"></i> Click marker or line to inspect</div>
+    `;
+
+    syntaxTooltipEl.style.display = "block";
+
+    const rect = markerEl.getBoundingClientRect();
+    let left = rect.right + 10;
+    let top = rect.top + (rect.height / 2) - (syntaxTooltipEl.offsetHeight / 2);
+
+    if (top + syntaxTooltipEl.offsetHeight > window.innerHeight - 10) {
+        top = window.innerHeight - syntaxTooltipEl.offsetHeight - 10;
+    }
+    if (top < 10) top = 10;
+    if (left + syntaxTooltipEl.offsetWidth > window.innerWidth - 10) {
+        left = rect.left - syntaxTooltipEl.offsetWidth - 10;
+    }
+
+    syntaxTooltipEl.style.left = `${left}px`;
+    syntaxTooltipEl.style.top = `${top}px`;
+}
+
+function hideSyntaxTooltip() {
+    if (syntaxTooltipEl) {
+        syntaxTooltipEl.style.display = "none";
+    }
+}
+
+function jumpToFirstEditorIssue(lang) {
+    const editor = getEditorByLang(lang);
+    const issues = currentDiagnostics[lang];
+    if (!editor || !issues || issues.length === 0) return;
+
+    const firstIssue = issues[0];
+    const targetLine = Math.max(0, Math.min(firstIssue.line, editor.lineCount() - 1));
+    const targetCol = firstIssue.col || 0;
+
+    editor.setCursor({ line: targetLine, ch: targetCol });
+    editor.focus();
+    editor.scrollIntoView({ line: targetLine, ch: targetCol }, 100);
+
+    // Briefly pulse the line
+    editor.addLineClass(targetLine, "background", "line-syntax-error");
+    setTimeout(() => {
+        if (!issues.some(i => i.line === targetLine)) {
+            editor.removeLineClass(targetLine, "background", "line-syntax-error");
+        }
+    }, 1200);
+}
+
+function scheduleDiagnostics() {
+    clearTimeout(diagnosticsTimeout);
+    diagnosticsTimeout = setTimeout(runDiagnostics, 250);
+}
+
+function runDiagnostics() {
+    if (!htmlEditor || !cssEditor || !jsEditor) return;
+
+    const htmlCode = htmlEditor.getValue();
+    const cssCode = cssEditor.getValue();
+    const jsCode = jsEditor.getValue();
+
+    const htmlIssues = checkHTMLSyntax(htmlCode);
+    const cssIssues = checkCSSSyntax(cssCode);
+    const jsIssues = checkJSSyntax(jsCode);
+
+    applyEditorDiagnostics("html", htmlIssues);
+    applyEditorDiagnostics("css", cssIssues);
+    applyEditorDiagnostics("js", jsIssues);
+}
+
+function initDiagnostics() {
+    [
+        { badge: htmlSyntaxBadge, lang: "html" },
+        { badge: cssSyntaxBadge, lang: "css" },
+        { badge: jsSyntaxBadge, lang: "js" }
+    ].forEach(({ badge, lang }) => {
+        if (badge) {
+            badge.addEventListener("click", (e) => {
+                e.stopPropagation();
+                jumpToFirstEditorIssue(lang);
+            });
+        }
+    });
+
+    window.addEventListener("scroll", hideSyntaxTooltip, true);
+    window.addEventListener("resize", hideSyntaxTooltip);
+    document.addEventListener("mousedown", (e) => {
+        if (!e.target.closest('.syntax-gutter-marker') && !e.target.closest('.syntax-floating-tooltip')) {
+            hideSyntaxTooltip();
+        }
+    });
+}
+
+function addRuntimeDiagnostic(lang, line, message) {
+    const editor = getEditorByLang(lang);
+    if (!editor || line < 0 || line >= editor.lineCount()) return;
+
+    if (currentDiagnostics[lang].some(iss => iss.line === line)) return;
+
+    const cleanMsg = typeof message === "string" ? message.split("\n")[0] : String(message);
+    const runtimeIssue = {
+        line: line,
+        col: 0,
+        message: `Runtime Error: ${cleanMsg}`,
+        type: 'error',
+        isRuntime: true
+    };
+
+    currentDiagnostics[lang].push(runtimeIssue);
+    applyEditorDiagnostics(lang, currentDiagnostics[lang]);
 }
 
 // Execution
@@ -891,6 +1546,7 @@ function scheduleRun() {
 
 function runCode() {
     if (!htmlEditor || !cssEditor || !jsEditor) return;
+    runDiagnostics();
 
     const html = htmlEditor.getValue();
     const css = cssEditor.getValue();
@@ -1049,6 +1705,16 @@ function appendConsoleMessage(level, message) {
     consoleLogs.push(logEntry);
     renderConsoleMessage(logEntry);
     updateConsoleCounts();
+
+    if (level === "error" && typeof jsEditor !== "undefined" && jsEditor) {
+        const lineMatch = String(message).match(/(?:line|:)\s*(\d+)/i) || String(message).match(/<anonymous>:(\d+)/i);
+        if (lineMatch) {
+            const lineNum = parseInt(lineMatch[1], 10);
+            if (!isNaN(lineNum) && lineNum > 0) {
+                addRuntimeDiagnostic("js", lineNum - 1, message);
+            }
+        }
+    }
 }
 
 function renderConsoleMessage(entry) {
@@ -1069,6 +1735,35 @@ function renderConsoleMessage(entry) {
 
     msgDiv.appendChild(timeSpan);
     msgDiv.appendChild(contentSpan);
+
+    if (entry.level === "error") {
+        const lineMatch = entry.message.match(/(?:line|:)\s*(\d+)/i) || entry.message.match(/<anonymous>:(\d+)/i);
+        if (lineMatch) {
+            const lineNum = parseInt(lineMatch[1], 10);
+            if (!isNaN(lineNum) && lineNum > 0) {
+                const jumpBtn = document.createElement("button");
+                jumpBtn.className = "console-jump-btn";
+                jumpBtn.innerHTML = `<i class="fa-solid fa-arrow-turn-down"></i> Line ${lineNum}`;
+                jumpBtn.title = `Jump to line ${lineNum} in JavaScript editor`;
+                jumpBtn.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    if (jsEditor) {
+                        const targetLine = Math.min(lineNum - 1, jsEditor.lineCount() - 1);
+                        jsEditor.setCursor({ line: targetLine, ch: 0 });
+                        jsEditor.focus();
+                        jsEditor.scrollIntoView({ line: targetLine, ch: 0 }, 100);
+                        jsEditor.addLineClass(targetLine, "background", "line-syntax-error");
+                        setTimeout(() => {
+                            if (!currentDiagnostics.js.some(iss => iss.line === targetLine)) {
+                                jsEditor.removeLineClass(targetLine, "background", "line-syntax-error");
+                            }
+                        }, 1200);
+                    }
+                });
+                msgDiv.appendChild(jumpBtn);
+            }
+        }
+    }
 
     consoleEl.appendChild(msgDiv);
     consoleEl.scrollTop = consoleEl.scrollHeight;
@@ -2267,7 +2962,9 @@ function initApp() {
     renderDevTasks();
     applyLayout("split");
     updateAutoRunUI();
+    initDiagnostics();
     runCode();
+    runDiagnostics();
 }
 
 window.addEventListener("resize", () => {
